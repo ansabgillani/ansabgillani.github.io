@@ -275,7 +275,7 @@ dialog :focus-visible{outline-color:var(--ink)}
 <div class="stage contact" id="contact">
 <h2>Get in touch</h2>
 <ul><li><a href="https://ansabgillani.github.io/">ansabgillani.github.io</a></li><li><a href="mailto:syedansab500@gmail.com">syedansab500@gmail.com</a></li><li><a href="https://www.linkedin.com/in/ansab-gillani">LinkedIn</a></li><li><a href="https://github.com/ansabgillani">GitHub</a></li></ul>
-<footer><p>Ansab Gillani, Berlin, 2026</p><p>This site counts visits and their approximate location with Umami, without cookies.</p></footer>
+<footer><p>Ansab Gillani, Berlin, 2026</p><p>This site uses Umami, without cookies, to count visits, their approximate location, and which sections, projects and links are used.</p></footer>
 </div>
 
 <dialog id="menu" aria-label="Menu"><button type="button" data-close>Close</button><nav><a href="#profile">Profile</a><a href="#results">Before and after</a><a href="#experience">Experience</a><a href="#projects">Projects</a><a href="#writing">Papers and talks</a><a href="#toolkit">Toolkit</a><a href="#contact">Contact</a></nav></dialog>
@@ -283,6 +283,38 @@ dialog :focus-visible{outline-color:var(--ink)}
 const menu=document.getElementById('menu');
 document.querySelectorAll('[data-menu]').forEach(b=>b.addEventListener('click',()=>menu.showModal()));
 menu.addEventListener('click',e=>{if(e.target===menu||e.target.closest('a,[data-close]'))menu.close()});
+
+// Anonymous Umami events: sections seen, projects opened, links clicked, time read.
+const send=(name,data)=>window.umami?umami.track(name,data):addEventListener('load',()=>window.umami?.track(name,data),{once:true});
+const seen=new Set();
+const once=(name,data)=>{const k=name+JSON.stringify(data);if(!seen.has(k)){seen.add(k);send(name,data)}};
+// One second in view, so jumping past a section from the menu does not count.
+const timers=new Map();
+const watch=new IntersectionObserver(es=>es.forEach(({target:t,isIntersecting:on})=>{
+  clearTimeout(timers.get(t));
+  if(on)timers.set(t,setTimeout(()=>{once('Section viewed',{section:t.id});watch.unobserve(t)},1000));
+}),{rootMargin:'-35% 0px -25% 0px'});
+document.querySelectorAll('section[id]:not(#profile),#contact').forEach(t=>watch.observe(t));
+// "toggle" does not bubble, so listen in the capture phase.
+document.addEventListener('toggle',e=>{
+  const d=e.target;
+  if(!d.open||!d.matches('details'))return;
+  if(d.matches('.project'))once('Project opened',{project:d.querySelector('summary').textContent.trim()});
+  else once('Experience opened',{company:d.closest('.role').querySelector('h3').textContent.trim()});
+},true);
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="http"],a[href^="mailto:"]');
+  if(!a||a.host===location.host)return;
+  const link=a.protocol==='mailto:'?'Email':a.textContent.trim();
+  send(a.closest('#contact')?'Contact clicked':'Paper or talk clicked',{link});
+});
+let read=0;
+const clock=setInterval(()=>{
+  if(document.hidden)return;
+  read++;
+  if(read===30)send('Read for 30 seconds');
+  if(read===120){send('Read for 2 minutes');clearInterval(clock)}
+},1000);
 </script>
 </body>
 </html>
